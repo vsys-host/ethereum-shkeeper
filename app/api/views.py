@@ -82,6 +82,16 @@ def get_transaction(txid):
         try:
             transaction = w3.eth.get_transaction(txid)
             logger.warning(f"Checking transaction {txid}")
+            # tx.value is set even when the transfer reverts. After Glamsterdam a
+            # 21,000-gas send to a fresh invoice address is included with status 0
+            # and moves no ETH. Check the receipt before the regular or internal
+            # credit path so a same-block balance increase cannot credit it either.
+            receipt = w3.eth.get_transaction_receipt(txid)
+            if receipt["status"] != 1:
+                logger.warning(
+                    f"Transaction {txid} reverted (status={receipt['status']}); not crediting ETH"
+                )
+                return []
             if (transaction['to'] in list_accounts) or (transaction['from'] in list_accounts):
                 logger.warning(f"Found related addresses in {txid}, checking it as a regular ETH transaction")            
                 if (transaction['to'] in list_accounts) and (transaction['from'] in list_accounts):
